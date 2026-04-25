@@ -106,13 +106,15 @@ class Daemon:
         self.stop = None  # asyncio.Event, set inside start()
 
     async def attach_first_page(self):
-        """Attach to a real page (or any page). Sets self.session. Returns attached target or None."""
+        """Attach to a real page if possible, else reuse any existing page, else create one."""
         targets = (await self.cdp.send_raw("Target.getTargets"))["targetInfos"]
-        pages = [t for t in targets if is_real_page(t)]
+        real_pages = [t for t in targets if is_real_page(t)]
+        any_pages = [t for t in targets if t.get("type") == "page"]
+        pages = real_pages or any_pages
         if not pages:
-            # No real pages — create one instead of attaching to omnibox popup
+            # No page targets at all — create one instead of attaching to an omnibox popup.
             tid = (await self.cdp.send_raw("Target.createTarget", {"url": "about:blank"}))["targetId"]
-            log(f"no real pages found, created about:blank ({tid})")
+            log(f"no page targets found, created about:blank ({tid})")
             pages = [{"targetId": tid, "url": "about:blank", "type": "page"}]
         self.session = (await self.cdp.send_raw(
             "Target.attachToTarget", {"targetId": pages[0]["targetId"], "flatten": True}
