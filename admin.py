@@ -117,10 +117,15 @@ def restart_daemon(name=None):
                 time.sleep(0.2)
             except ProcessLookupError:
                 break
+            except PermissionError:
+                # Sandboxed callers may be able to use the Unix socket but not
+                # inspect or signal the daemon process. Treat that as an
+                # unmanaged live process instead of crashing recovery.
+                break
         else:
             try:
                 os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 pass
     for f in (sock, pid_path):
         try:
